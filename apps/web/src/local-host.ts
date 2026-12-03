@@ -1,5 +1,5 @@
 // Only the embedded TV uses loopback. Phone links always use the current LAN IP.
-const embedded = location.origin === 'http://127.0.0.1:8787' && new URL(location.href).searchParams.get('tvShell') === 'android';
+export const embedded = location.origin === 'http://127.0.0.1:8787' && new URL(location.href).searchParams.get('tvShell') === 'android';
 let origin: string | null = embedded ? null : location.origin;
 const listeners = new Set<() => void>();
 export const joinOrigin = () => origin;
@@ -25,3 +25,6 @@ if (embedded) {
   };
   void refresh();
 }
+
+// Ten hex characters keep TV addresses readable while retaining 40 bits of invitation entropy.
+export const computerJoinLink = (token: string) => embedded && origin ? origin + '/j/' + token.slice(0, 10) : '';

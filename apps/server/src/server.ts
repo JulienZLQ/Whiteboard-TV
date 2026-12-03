@@ -23,7 +23,7 @@ export function createWhiteboardServer(options: { dataDir: string; webRoot?: str
   const store = new RoomStore(options.dataDir);
   const peers = new Map<WebSocket, Peer>();
   const images = new ImageStore(options.dataDir);
-  let creating = 0, uploading = 0;
+  let creating = 0, uploading = 0, failedJoins = 0, joinPeriod = Date.now();
   const server = createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
@@ -32,6 +32,25 @@ export function createWhiteboardServer(options: { dataDir: string; webRoot?: str
     if (url.pathname === '/api/local-info' && options.local) {
       res.setHeader('Cache-Control', 'no-store'); res.setHeader('Content-Type', 'application/json');
       res.end(JSON.stringify({ mode: 'local', joinOrigin: options.local.joinOrigin() })); return;
+    }
+    // A short invitation resolves only while its TV viewer is connected. Never expose
+    // historical rooms, claim tokens or host credentials through this public LAN entry.
+    if (url.pathname.startsWith('/api/join/') && options.local) {
+      res.setHeader('Cache-Control', 'no-store'); res.setHeader('Content-Type', 'application/json');
+      if (req.method !== 'GET') { res.writeHead(405).end(); return; }
+      if (Date.now() - joinPeriod >= 60000) { joinPeriod = Date.now(); failedJoins = 0; }
+      if (failedJoins >= 60) { res.setHeader('Retry-After', '60'); res.writeHead(429).end(JSON.stringify({ error: '尝试次数较多，请稍后重试' })); return; }
+      const code = url.pathname.slice('/api/join/'.length).toLowerCase();
+      const rooms = new Set([...peers.values()].filter(p => p.member.role === 'viewer').map(p => p.room));
+      const candidates = [...rooms].filter(room => /^[a-f0-9]{10}$/.test(code) && room.access.inviteToken.startsWith(code));
+      const room = candidates.length === 1 ? candidates[0] : undefined;
+      if (!options.local.joinOrigin() || !room || room.access.paused || room.access.ended || Date.now() >= room.access.expiresAt) {
+        failedJoins++; res.writeHead(404).end(JSON.stringify({ error: '暂时无法加入，请确认电视白板已打开，并使用电视上最新的链接' })); return;
+      }
+      res.end(JSON.stringify({ roomId: room.id, token: room.access.inviteToken, role: 'editor' })); return;
+    }
+    if (options.local && url.pathname === '/' && !url.searchParams.has('room') && url.searchParams.get('tvShell') !== 'android' && url.searchParams.get('mode') !== 'tv') {
+      res.setHeader('Cache-Control', 'no-store'); res.writeHead(302, { Location: '/join' }).end(); return;
     }
     if (url.pathname === '/api/local-stop' && options.local) {
       if (req.method !== 'POST' || req.socket.remoteAddress !== '127.0.0.1' || !matches(String(req.headers['x-local-control'] || ''), options.local.stopToken)) { res.writeHead(403).end(); return; }

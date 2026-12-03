@@ -1,0 +1,57 @@
+name: Publish verified TV APK
+on:
+  push:
+    branches: [main]
+    paths: ['releases/current.json', '.github/workflows/release.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tv-release
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test && npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager 'build-tools;35.0.0'
+      - name: Fetch and verify the tested APK
+        run: python3 scripts/fetch-release-apk.py
+      - name: Publish APK, checksum and installation guide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag=$(jq -r .tag releases/current.json)
+          apk=$(jq -r .filename releases/current.json)
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release already exists; verifying uploaded bytes without replacing assets."
+            gh release download "$tag" --pattern "$apk" --dir existing
+            cmp "release-artifacts/$apk" "existing/$apk"
+            exit 0
+          fi
+          gh release create "$tag" "release-artifacts/$apk" release-artifacts/SHA256SUMS.txt releases/INSTALL.txt \
+            --target "$GITHUB_SHA" --prerelease --title "共创白板 $tag · 电脑与电视本地共创" \
+            --notes-file "releases/$tag.md"

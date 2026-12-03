@@ -52,3 +52,52 @@ test('local host: LAN changes, DNS rebinding protection, authenticated shutdown 
     assert.equal(stopped, true);
   } finally { await app.close(); await rm(directory, { recursive: true, force: true }); }
 });
+
+test('computer short links resolve only live invitations and preserve host assignment', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'whiteboard-join-'));
+  let origin: string | null = 'http://192.168.1.20:8787';
+  const app = createWhiteboardServer({ dataDir: directory, local: { joinOrigin: () => origin, allowRequest: req => localRequestAllowed(req, origin), stopToken: 'a'.repeat(64), stop() {} } });
+  const sockets: WebSocket[] = [];
+  try {
+    const port = await app.listen(0), base = `http://127.0.0.1:${port}`;
+    const room = await app.store.create(true);
+    const lookup = (token = room.access.inviteToken) => fetch(base + '/api/join/' + token.slice(0, 10).toUpperCase());
+    assert.equal((await fetch(base + '/', { redirect: 'manual' })).headers.get('location'), '/join');
+    assert.notEqual((await fetch(base + '/?tvShell=android', { redirect: 'manual' })).status, 302);
+    assert.equal((await lookup()).status, 404, 'stored room without TV is not joinable');
+    async function connect(token: string, viewer = false) {
+      const socket = new WebSocket(base.replace('http:', 'ws:') + '/ws'); sockets.push(socket);
+      return new Promise<any>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('No ready message')), 4000);
+        socket.on('error', reject);
+        socket.on('open', () => socket.send(JSON.stringify({ type: 'hello', protocolVersion: 1, roomId: room.id, token, name: viewer ? 'TV' : 'Computer', viewOnly: viewer })));
+        socket.on('message', raw => { const message = JSON.parse(raw.toString()); if (message.type === 'ready') { clearTimeout(timer); resolve(message); } });
+      });
+    }
+    await connect(room.viewerToken, true);
+    const response = await lookup(), invitation = await response.json();
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.deepEqual(invitation, { roomId: room.id, token: room.access.inviteToken, role: 'editor' });
+    assert.equal(room.access.autoHostPending, true, 'opening the landing page does not claim host');
+    const computer = await connect(invitation.token);
+    assert.equal(computer.host, true); assert.equal(computer.role, 'editor');
+    assert.equal((await connect(invitation.token)).host, false, 'only first editor becomes host');
+    room.access.paused = true; assert.equal((await lookup()).status, 404);
+    room.access.paused = false; assert.equal((await lookup()).status, 200);
+    const previous = room.access.inviteToken; room.access.inviteToken = 'b'.repeat(64);
+    assert.equal((await lookup(previous)).status, 404); assert.equal((await lookup()).status, 200);
+    assert.equal((await lookup(room.access.hostToken)).status, 404);
+    assert.equal((await lookup(room.access.claimToken)).status, 404);
+    room.access.expiresAt = Date.now() - 1; assert.equal((await lookup()).status, 404);
+    room.access.expiresAt = Date.now() + 60000;
+    origin = null; assert.equal((await lookup()).status, 404); origin = 'http://192.168.1.21:8787';
+    room.access.ended = true; assert.equal((await lookup()).status, 404);
+    room.access.ended = false;
+    await new Promise<void>(resolve => { sockets[0].once('close', () => resolve()); sockets[0].close(); });
+    assert.equal((await lookup()).status, 404, 'editors alone do not keep the TV invitation available');
+    let finalStatus = 0;
+    for (let i = 0; i < 61; i++) finalStatus = (await lookup('0'.repeat(64))).status;
+    assert.equal(finalStatus, 429);
+    assert.equal((await fetch(base + '/api/health')).status, 200);
+  } finally { sockets.forEach(socket => socket.terminate()); await app.close(); await rm(directory, { recursive: true, force: true }); }
+});

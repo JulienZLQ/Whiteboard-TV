@@ -286,7 +286,8 @@ test('legacy TV creates a room, receives phone previews and restores through rel
   await expect(page.locator('#board')).toHaveAttribute('data-stroke-count', '1');
   await expect(editor.getByRole('button', { name: '管理', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: '手机管理', exact: true })).toHaveCount(0);
-  await expect(page.locator('#qr-content')).toHaveText('扫码，一起写');
+  await expect(page.locator('#qr-title')).toHaveText('扫码，一起写');
+  await expect(page.locator('#computer-entry')).toBeHidden(); // NAS mode has no local short-link endpoint.
   await page.reload(); await expect(page.locator('#board')).toHaveAttribute('data-object-count', '1');
   await expect(page.locator('#board')).toHaveAttribute('data-stroke-count', '1');
   await expect(page.getByText('实时连接', { exact: true })).toBeVisible();

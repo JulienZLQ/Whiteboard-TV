@@ -18,3 +18,9 @@ button.primary,button[aria-pressed=true]{background:#315efb;color:white;box-shad
 @media(prefers-reduced-motion:reduce){button,#qr-content,.collapsed #qr-content{transition:none}}
 
 #members-panel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:24px;width:440px;max-height:85vh;overflow:auto;box-shadow:0 0 0 100vmax #17203355}#members-panel h2{margin:0 0 16px}#members-list button{display:block;width:100%;margin-bottom:8px;text-align:left}#members-close{margin-top:16px;background:#f2f4f8}
+
+/* Computer entry stays inside the QR card; its toggle never changes position. */
+.computer-entry { width:100%; text-align:center; padding-top:10px; border-top:1px solid #edf0f5; margin-top:8px; }
+.computer-entry span { display:block; font-size:12px; color:#667085; line-height:1.5; }
+.computer-entry code { display:block; margin-top:5px; font-family:ui-monospace,Consolas,monospace; font-size:12px; line-height:1.5; color:#243b70; overflow-wrap:break-word; word-break:normal; }
+.computer-entry[hidden] { display:none; }

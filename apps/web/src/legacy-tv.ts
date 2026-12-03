@@ -1,4 +1,4 @@
-import { joinOrigin, watchJoinOrigin } from './local-host';
+import { computerJoinLink, joinOrigin, watchJoinOrigin } from './local-host';
 import { openTVMenu, closeTVDialog, browserTVBack } from './tv-menu';
 import { rowNavigation, fitTVContent } from './tv-layout';
 import QRCode from 'qrcode';
@@ -42,12 +42,22 @@ function updateQR() {
   get('join').hidden = !credentials;
   const image = get<HTMLImageElement>('qr');
   get('qr-hint').hidden = !!available;
+  get('computer-entry').hidden = true;
+  get('qr-content').classList.remove('has-computer-entry');
   if (!available) {
     image.hidden = true; qrKey = ''; qrVersion++;
     get('qr-hint').textContent = !joinOrigin() ? '电视连接 Wi-Fi 或网线后即可扫码加入' : access?.ended ? '本次会话已结束' : connected ? '加入已暂停或邀请已过期' : '连接恢复后显示二维码';
     return;
   }
   if (!access!.claimToken) claimMode = false;
+  if (!claimMode && computerJoinLink(access!.inviteToken)) {
+    get('computer-entry').hidden = false;
+    get('qr-content').classList.add('has-computer-entry');
+    const address = get('computer-address');
+    address.textContent = joinOrigin();
+    address.appendChild(document.createElement('wbr'));
+    address.appendChild(document.createTextNode('/j/' + access!.inviteToken.slice(0, 10)));
+  }
   const token = claimMode ? access!.claimToken! : access!.inviteToken;
   const url = joinOrigin() + '/?room=' + credentials!.roomId + '#token=' + token;
   get('qr-title').textContent = claimMode ? '手机认领主持权限' : '扫码，一起写';

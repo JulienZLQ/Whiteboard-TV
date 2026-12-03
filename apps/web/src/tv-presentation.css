@@ -33,7 +33,7 @@
 .tv-mode .collaboration.tv-header>button:focus,.legacy-tv .tv-header>button:focus{background:#315efb;color:white;box-shadow:0 5px 18px #315efb30}
 .tv-mode .collaboration.tv-header>[role=status],.legacy-tv .tv-header>[role=status]{cursor:default;user-select:none}
 /* One shared width per renderer keeps the QR toggle and equal view segments aligned. */
-.tv-mode{--tv-controls-width:208px}.legacy-tv{--tv-controls-width:232px}
+.tv-mode{--tv-controls-width:232px}.legacy-tv{--tv-controls-width:232px}
 .tv-mode .tv-join,.legacy-tv #join{width:var(--tv-controls-width)}
 .tv-mode .zoom-controls.panel,.legacy-tv #view-controls{width:var(--tv-controls-width);padding:5px;gap:0;border-radius:16px;justify-content:stretch}
 .tv-mode .zoom-controls.panel .view-button,.legacy-tv #view-controls button{flex:1 1 0;width:0;min-width:0;margin:0;padding:12px 2px;font-size:15px;white-space:nowrap;text-align:center}
@@ -84,3 +84,6 @@ dialog.tv-menu h2+button{margin-top:0}
 dialog.tv-menu::backdrop,.tv-navigation dialog.room-controls::backdrop,.tv-mode dialog.room-controls::backdrop{background:#17203355}
 @keyframes tv-dialog-appear{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){dialog.tv-menu,.tv-navigation dialog.room-controls,.tv-mode dialog.room-controls,.legacy-tv #members-panel{animation:none}dialog.tv-menu button{transition:none}}
+
+/* Keep the expanded card below the header at 960 x 540 TV CSS resolution. */
+@media(max-height:650px){.tv-mode .tv-qr-content.has-computer-entry img,.legacy-tv #qr-content.has-computer-entry img{width:128px;height:128px}}

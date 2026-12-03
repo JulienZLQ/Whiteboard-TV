@@ -1,6 +1,7 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import type { Credentials } from '@whiteboard/board-core';
 import { androidTV, loadCredentials, saveCredentials, installTVNavigation } from './tv';
+import { LocalJoin } from './components/LocalJoin';
 import { BoardSession } from './session';
 const Board = lazy(() => import('./components/Board').then(module => ({ default: module.Board })));
 
@@ -18,9 +19,10 @@ function invitation(): Credentials | null {
   return loadCredentials(roomId, role);
 }
 export default function App() {
-  const [credentials] = useState(invitation), [name, setName] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const [credentials, setCredentials] = useState(invitation), [name, setName] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const [session, setSession] = useState<BoardSession | null>(() => androidTV() && credentials?.role === 'viewer' ? new BoardSession(credentials, '电视') : null);
   const [createTv, setCreateTv] = useState(new URL(location.href).searchParams.get('mode') === 'tv');
+  const acceptInvitation = useCallback((next: Credentials) => { saveCredentials(next); history.replaceState(null, '', '/?room=' + next.roomId); setCredentials(next); }, []);
   useEffect(installTVNavigation, []);
   const hasRoom = new URL(location.href).searchParams.has('room');
   useEffect(() => { if (!session) return; session.connect(); return () => session.close(); }, [session]);
@@ -40,6 +42,7 @@ export default function App() {
     } catch (err) { setError((err as Error).message); }
     finally { setBusy(false); }
   }
+  if (!credentials && (location.pathname === '/join' || location.pathname.startsWith('/j/'))) return <LocalJoin onReady={acceptInvitation}/>;
   if (session) return <Suspense fallback={<main className="welcome">正在打开白板…</main>}><Board session={session}/></Suspense>;
   const viewer = credentials?.role === 'viewer' || (!hasRoom && createTv);
   return <main className="welcome">
