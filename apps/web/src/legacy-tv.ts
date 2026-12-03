@@ -2,7 +2,7 @@ import { computerJoinLink, joinOrigin, watchJoinOrigin } from './local-host';
 import { openTVMenu, closeTVDialog, browserTVBack } from './tv-menu';
 import { rowNavigation, fitTVContent } from './tv-layout';
 import QRCode from 'qrcode';
-import { resolveObject, canvasBounds, DEFAULT_CANVAS, contentBounds, fitCamera, objectLayout, type AccessState, type BoardObject, type BoardSnapshot, type Credentials, type Member, type Camera, type Point, type ServerMessage, type Stroke } from '@whiteboard/board-core';
+import { invitationCode, resolveObject, canvasBounds, DEFAULT_CANVAS, contentBounds, fitCamera, objectLayout, type AccessState, type BoardObject, type BoardSnapshot, type Credentials, type Member, type Camera, type Point, type ServerMessage, type Stroke } from '@whiteboard/board-core';
 import './legacy-tv.css';
 import './brand.css';
 import { ImageCache } from './images';
@@ -56,7 +56,7 @@ function updateQR() {
     const address = get('computer-address');
     address.textContent = joinOrigin();
     address.appendChild(document.createElement('wbr'));
-    address.appendChild(document.createTextNode('/j/' + access!.inviteToken.slice(0, 10)));
+    address.appendChild(document.createTextNode('/' + invitationCode(access!.inviteToken)));
   }
   const token = claimMode ? access!.claimToken! : access!.inviteToken;
   const url = joinOrigin() + '/?room=' + credentials!.roomId + '#token=' + token;

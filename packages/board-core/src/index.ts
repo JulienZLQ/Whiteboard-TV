@@ -213,3 +213,12 @@ export function fitBounds(bounds: { left: number; top: number; right: number; bo
 export function orderedItems<T extends { id: string }>(items: T[], order: (id: string) => number | undefined): T[] {
   return items.sort((a, b) => (order(a.id) ?? 0) - (order(b.id) ?? 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
+
+// Five Crockford Base32 characters encode 25 random bits of the invitation.
+// Shared by both TV renderers and the local host; lookups reject collisions.
+export function invitationCode(token: string): string {
+  const alphabet = '0123456789abcdefghjkmnpqrstvwxyz';
+  const value = Number.parseInt(token.slice(0, 8), 16) >>> 7;
+  return [20, 15, 10, 5, 0].map(shift => alphabet[(value >>> shift) & 31]).join('');
+}
+export function validInvitationCode(code: string): boolean { return /^[0123456789abcdefghjkmnpqrstvwxyz]{5}$/i.test(code); }

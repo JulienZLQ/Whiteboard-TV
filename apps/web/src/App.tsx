@@ -42,7 +42,7 @@ export default function App() {
     } catch (err) { setError((err as Error).message); }
     finally { setBusy(false); }
   }
-  if (!credentials && (location.pathname === '/join' || location.pathname.startsWith('/j/'))) return <LocalJoin onReady={acceptInvitation}/>;
+  if (!credentials && (location.pathname === '/join' || /^\/[a-z0-9]+\/?$/i.test(location.pathname))) return <LocalJoin onReady={acceptInvitation}/>;
   if (session) return <Suspense fallback={<main className="welcome">正在打开白板…</main>}><Board session={session}/></Suspense>;
   const viewer = credentials?.role === 'viewer' || (!hasRoom && createTv);
   return <main className="welcome">

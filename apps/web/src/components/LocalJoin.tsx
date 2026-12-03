@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import type { Credentials } from '@whiteboard/board-core';
+import { validInvitationCode, type Credentials } from '@whiteboard/board-core';
 
-const initialCode = () => location.pathname.startsWith('/j/') ? location.pathname.slice(3) : '';
+const initialCode = () => location.pathname === '/join' ? '' : location.pathname.slice(1).replace(/\/$/, '');
 
 export function LocalJoin({ onReady }: { onReady: (credentials: Credentials) => void }) {
   const [code, setCode] = useState(initialCode), [request, setRequest] = useState(initialCode);
@@ -13,7 +13,7 @@ export function LocalJoin({ onReady }: { onReady: (credentials: Credentials) => 
     setBusy(true); setError('');
     void (async () => {
       try {
-        if (!/^[a-f0-9]{10}$/i.test(request)) throw new Error('请输入电视链接末尾的 10 位加入码');
+        if (!validInvitationCode(request)) throw new Error('请输入电视链接末尾的 5 位加入码');
         const response = await fetch('/api/join/' + request.toLowerCase(), { cache: 'no-store', signal: abort.signal });
         const value = await response.json();
         if (!response.ok) throw new Error(value.error || '此链接暂时不可用，请查看电视上的最新链接');
@@ -32,7 +32,7 @@ export function LocalJoin({ onReady }: { onReady: (credentials: Credentials) => 
       <img className="welcome-symbol" src="/brand/co-write-icon-v1.svg" alt=""/>
       <h1>加入电视上的共创</h1>
       <p>电脑与电视连接同一局域网，一起写</p>
-      <label>电视上的加入码<input value={code} onChange={event => setCode(event.target.value)} placeholder="链接 /j/ 后面的 10 位字符" maxLength={10} autoCapitalize="none" autoComplete="off" spellCheck={false} required disabled={busy} autoFocus/></label>
+      <label>电视上的加入码<input value={code} onChange={event => setCode(event.target.value)} placeholder="例如 a7k2m · 不区分大小写" maxLength={5} autoCapitalize="none" autoComplete="off" spellCheck={false} required disabled={busy} autoFocus/></label>
       <button className="primary" type="submit" disabled={busy}>{busy ? '正在连接电视…' : '继续加入'}</button>
       <span className="welcome-hint">也可以直接输入电视二维码下方的完整链接</span>
       {error ? <p className="notice" role="alert">{error}</p> : null}

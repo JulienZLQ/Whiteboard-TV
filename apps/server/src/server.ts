@@ -5,7 +5,7 @@ import { resolve, extname, sep } from 'node:path';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
 import * as Y from 'yjs';
-import { orderedItems, COLORS, patchObject, resolveObject, normalizeConnector, IMAGE_LIMITS, validAssetId, LIMITS, OBJECT_LIMITS, validId, validObject, validObjectPatch, validPoint, validStroke, type BoardObject, type ClientMessage, type ServerMessage, type Member, type Stroke } from '@whiteboard/board-core';
+import { invitationCode, validInvitationCode, orderedItems, COLORS, patchObject, resolveObject, normalizeConnector, IMAGE_LIMITS, validAssetId, LIMITS, OBJECT_LIMITS, validId, validObject, validObjectPatch, validPoint, validStroke, type BoardObject, type ClientMessage, type ServerMessage, type Member, type Stroke } from '@whiteboard/board-core';
 import { ImageStore } from './images';
 import { RoomStore, secret, type Room } from './store';
 
@@ -42,7 +42,7 @@ export function createWhiteboardServer(options: { dataDir: string; webRoot?: str
       if (failedJoins >= 60) { res.setHeader('Retry-After', '60'); res.writeHead(429).end(JSON.stringify({ error: '尝试次数较多，请稍后重试' })); return; }
       const code = url.pathname.slice('/api/join/'.length).toLowerCase();
       const rooms = new Set([...peers.values()].filter(p => p.member.role === 'viewer').map(p => p.room));
-      const candidates = [...rooms].filter(room => /^[a-f0-9]{10}$/.test(code) && room.access.inviteToken.startsWith(code));
+      const candidates = [...rooms].filter(room => validInvitationCode(code) && invitationCode(room.access.inviteToken) === code);
       const room = candidates.length === 1 ? candidates[0] : undefined;
       if (!options.local.joinOrigin() || !room || room.access.paused || room.access.ended || Date.now() >= room.access.expiresAt) {
         failedJoins++; res.writeHead(404).end(JSON.stringify({ error: '暂时无法加入，请确认电视白板已打开，并使用电视上最新的链接' })); return;

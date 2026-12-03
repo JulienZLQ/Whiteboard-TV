@@ -1,3 +1,4 @@
+import { invitationCode } from '@whiteboard/board-core';
 import { request } from 'node:http';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -61,16 +62,16 @@ test('computer short links resolve only live invitations and preserve host assig
   try {
     const port = await app.listen(0), base = `http://127.0.0.1:${port}`;
     const room = await app.store.create(true);
-    const lookup = (token = room.access.inviteToken) => fetch(base + '/api/join/' + token.slice(0, 10).toUpperCase());
+    const lookup = (token = room.access.inviteToken) => fetch(base + '/api/join/' + invitationCode(token).toUpperCase());
     assert.equal((await fetch(base + '/', { redirect: 'manual' })).headers.get('location'), '/join');
     assert.notEqual((await fetch(base + '/?tvShell=android', { redirect: 'manual' })).status, 302);
     assert.equal((await lookup()).status, 404, 'stored room without TV is not joinable');
-    async function connect(token: string, viewer = false) {
+    async function connect(token: string, viewer = false, roomId = room.id) {
       const socket = new WebSocket(base.replace('http:', 'ws:') + '/ws'); sockets.push(socket);
       return new Promise<any>((resolve, reject) => {
         const timer = setTimeout(() => reject(new Error('No ready message')), 4000);
         socket.on('error', reject);
-        socket.on('open', () => socket.send(JSON.stringify({ type: 'hello', protocolVersion: 1, roomId: room.id, token, name: viewer ? 'TV' : 'Computer', viewOnly: viewer })));
+        socket.on('open', () => socket.send(JSON.stringify({ type: 'hello', protocolVersion: 1, roomId, token, name: viewer ? 'TV' : 'Computer', viewOnly: viewer })));
         socket.on('message', raw => { const message = JSON.parse(raw.toString()); if (message.type === 'ready') { clearTimeout(timer); resolve(message); } });
       });
     }
@@ -82,6 +83,12 @@ test('computer short links resolve only live invitations and preserve host assig
     const computer = await connect(invitation.token);
     assert.equal(computer.host, true); assert.equal(computer.role, 'editor');
     assert.equal((await connect(invitation.token)).host, false, 'only first editor becomes host');
+    const collision = await app.store.create(true);
+    collision.access.inviteToken = room.access.inviteToken.slice(0, 8) + 'c'.repeat(56);
+    await connect(collision.viewerToken, true, collision.id);
+    assert.equal((await lookup()).status, 404, 'ambiguous five-character codes never resolve to the wrong board');
+    await new Promise<void>(resolve => { const socket = sockets[sockets.length - 1]; socket.once('close', () => resolve()); socket.close(); });
+    assert.equal((await lookup()).status, 200);
     room.access.paused = true; assert.equal((await lookup()).status, 404);
     room.access.paused = false; assert.equal((await lookup()).status, 200);
     const previous = room.access.inviteToken; room.access.inviteToken = 'b'.repeat(64);
