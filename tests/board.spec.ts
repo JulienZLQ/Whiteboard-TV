@@ -597,3 +597,39 @@ test('overlapping image and connector retain identical stacking on editor, hydra
   const pngPixel = await page.evaluate(async ({ bytes, point }) => { const img = new Image(); img.src = 'data:image/png;base64,' + bytes; await img.decode(); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const ctx = c.getContext('2d')!; ctx.drawImage(img,0,0); return [...ctx.getImageData(Math.round(point.x*2), Math.round(point.y*2),1,1).data]; }, { bytes: Buffer.concat(chunks).toString('base64'), point });
   expect(pngPixel).toEqual([250,137,8,255]); await tv.close();
 });
+
+test('mobile panels stay above the toolbar across safe areas and orientation changes', async ({ browser }, testInfo) => {
+  const context = await browser.newContext({ viewport: { width: 440, height: 840 }, isMobile: true, hasTouch: true });
+  const page = await context.newPage(); await create(page);
+  const checkLayout = async () => {
+    const layout = await page.evaluate(() => {
+      const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+      const toolbar = rect('.toolbar'), status = rect('.editor-status-row'), save = rect('.save-status'), zoom = rect('.zoom-controls'), overlays = rect('.editor-overlays');
+      const separated = save.right <= zoom.left || zoom.right <= save.left || save.bottom <= zoom.top || zoom.bottom <= save.top;
+      const buttons = [...document.querySelectorAll('.toolbar button')];
+      return { gap: toolbar.top - status.bottom, separated, overlaysClear: !overlays.height || overlays.bottom <= status.top,
+        inside: toolbar.left >= 0 && toolbar.right <= innerWidth && toolbar.bottom <= innerHeight,
+        reachable: buttons.every(button => { const r = button.getBoundingClientRect(); return button.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }),
+        overflow: document.documentElement.scrollWidth > innerWidth };
+    });
+    expect(layout.gap).toBeGreaterThanOrEqual(9);
+    expect(layout).toMatchObject({ separated: true, overlaysClear: true, inside: true, reachable: true, overflow: false });
+  };
+  for (const viewport of [{ width: 440, height: 840 }, { width: 390, height: 700 }, { width: 320, height: 568 }, { width: 844, height: 390 }]) {
+    await page.setViewportSize(viewport);
+    // Reproduce a 34 px iPhone home-indicator inset without relying on host hardware.
+    await page.locator('.editor-dock').evaluate(el => (el as HTMLElement).style.setProperty('--editor-bottom', '34px'));
+    await checkLayout();
+    await page.getByRole('button', { name: '形状与连线', exact: true }).click(); await checkLayout();
+    await page.getByRole('button', { name: '导出图片', exact: true }).click();
+    await expect(page.locator('#shape-tools')).toHaveCount(0); await checkLayout();
+    await page.getByRole('button', { name: '关闭导出', exact: true }).click(); await checkLayout();
+    if (viewport.width === 440) await page.screenshot({ path: testInfo.outputPath('mobile-panels.png') });
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: '添加文字', exact: true }).click(); await checkLayout();
+  await page.mouse.click(170, 300); await page.locator('#object-text').fill('面板间距测试');
+  await page.getByRole('button', { name: '保存内容', exact: true }).click();
+  await expect(page.getByRole('button', { name: '删除对象', exact: true })).toBeVisible(); await checkLayout();
+  await context.close();
+});

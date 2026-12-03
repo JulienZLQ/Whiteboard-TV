@@ -122,5 +122,47 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 /* Computer entry stays inside the QR card; its toggle never changes position. */
 .computer-entry { width:100%; text-align:center; padding-top:10px; border-top:1px solid #edf0f5; margin-top:8px; }
 .computer-entry span { display:block; font-size:12px; color:#667085; line-height:1.5; }
-.computer-entry code { display:block; margin-top:5px; font-family:ui-monospace,Consolas,monospace; font-size:12px; line-height:1.5; color:#243b70; overflow-wrap:break-word; word-break:normal; }
+.computer-entry code { display:block; margin-top:5px; font-family:ui-monospace,Consolas,monospace; font-size:10px; line-height:1.6; color:#243b70; white-space:nowrap; }
 .computer-entry[hidden] { display:none; }
+
+/* Mobile controls share a flow layout, including the iPhone bottom safe area. */
+.editor-dock, .editor-overlays, .editor-status-row { display: contents; }
+@media (max-width:700px), (max-height:500px) and (pointer:coarse) {
+  .editor-dock {
+    --editor-bottom: max(12px, env(safe-area-inset-bottom));
+    position: absolute; left: 50%; bottom: var(--editor-bottom);
+    transform: translateX(-50%); width: calc(100% - 24px); max-width: 440px;
+    max-height: calc(100dvh - var(--editor-bottom) - 144px);
+    display: flex; flex-direction: column; gap: 10px; pointer-events: none;
+  }
+  .editor-overlays { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .editor-overlays:empty { display: none; }
+  .editor-overlays > * { flex-shrink: 0; pointer-events: auto; }
+  .editor-dock .shape-tools, .editor-dock .object-actions, .editor-dock .tool-hint, .editor-dock .export-menu {
+    position: static; transform: none; width: 100%; max-width: 100%; margin: 0;
+  }
+  .editor-dock .object-actions { justify-content: center; flex-wrap: wrap; }
+  .editor-dock .object-actions > span { display: none; }
+  .editor-dock .tool-hint { white-space: normal; text-align: center; font-size: 13px; pointer-events: none; }
+  .editor-dock .shape-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .editor-dock .shape-grid button { flex-direction: column; gap: 8px; padding: 10px 4px; }
+  .editor-status-row { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; flex-shrink: 0; }
+  .editor-status-row > * { position: static; pointer-events: auto; }
+  .editor-status-row .save-status { height: 38px; font-size: 12px; padding: 3px 8px 3px 12px; white-space: nowrap; }
+  .editor-status-row .zoom-controls { margin-left: auto; height: 38px; font-size: 12px; padding: 0 4px; gap: 0; }
+  .editor-status-row .zoom-controls .icon-button { width: 32px; height: 36px; }
+  .editor-status-row .zoom-controls > span:not(.zoom-divider) { min-width: 35px; }
+  .editor-status-row .zoom-divider { margin: 0 3px; }
+  .editor-status-row .export, .editor-status-row .png-export { width: 28px; min-height: 28px; height: 28px; padding: 0; }
+  .editor-status-row .png-export span { display: none; }
+  .editor-dock .toolbar {
+    position: static; transform: none; width: 100%; max-width: none; max-height: none;
+    flex-direction: column; gap: 2px; padding: 5px; flex-shrink: 0; overflow: visible; pointer-events: auto;
+  }
+  .editor-dock .tools { width: 100%; flex-direction: row; justify-content: space-around; gap: 0; }
+  .editor-dock .tools .icon-button { width: calc(100% / 8); min-width: 0; height: 44px; }
+  .editor-dock .colors { width: 100%; flex-direction: row; justify-content: center; gap: 14px; }
+  .editor-dock .color-button { height: 32px; width: 40px; }
+  .editor-dock .shape-toggle { width: 40px; height: 36px; margin-left: 12px; }
+  .editor-dock .toolbar .divider { width: calc(100% - 16px); height: 1px; }
+}

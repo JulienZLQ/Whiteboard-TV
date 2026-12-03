@@ -54,9 +54,7 @@ function updateQR() {
     get('computer-entry').hidden = false;
     get('qr-content').classList.add('has-computer-entry');
     const address = get('computer-address');
-    address.textContent = joinOrigin();
-    address.appendChild(document.createElement('wbr'));
-    address.appendChild(document.createTextNode('/' + invitationCode(access!.inviteToken)));
+    address.textContent = joinOrigin() + '/' + invitationCode(access!.inviteToken);
   }
   const token = claimMode ? access!.claimToken! : access!.inviteToken;
   const url = joinOrigin() + '/?room=' + credentials!.roomId + '#token=' + token;
